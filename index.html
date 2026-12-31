@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone.png"><meta name="theme-color" content="#bf3b12">
+<title>Les comptes de la coloc</title>
+<meta name="claude:search" content="Partage de tickets de courses entre deux colocataires à partir d'une photo. On vérifie qui prend quel article, puis on suit qui doit combien à qui.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="config.js"></script>
+<style>
+:root{--bg:#faeee8;--p:#fff;--t:#2b1a14;--m:#75594f;--l:#ebd0c4;--a:#1f5fbf;--b:#7a3fa0;--w:#fff3bf;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b110e;--p:#2a1b16;--t:#f8ebe5;--m:#c2a498;--l:#4c342b;--a:#8ab4f8;--b:#d3a6ee;--w:#4a4220;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b110e;--p:#2a1b16;--t:#f8ebe5;--m:#c2a498;--l:#4c342b;--a:#8ab4f8;--b:#d3a6ee;--w:#4a4220;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1rem}h1{font-size:1.1rem;margin:0}h2{font-size:1rem;margin:1.5rem 0 .5rem}
+#solde{font-size:2rem;font-weight:700;line-height:1.15;margin:.6rem 0}
+section{background:var(--p);padding:.9rem;margin-top:.8rem;border-radius:4px}
+button,input,select{font:inherit;color:inherit;background:var(--p);border:1px solid var(--l);border-radius:6px;padding:.45rem .6rem}
+button{cursor:pointer}.go{background:var(--t);color:var(--p);width:100%;font-weight:700;margin-top:.6rem}
+.row{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}.row input{flex:1;min-width:0}
+.it{border-bottom:1px dashed var(--l);padding:.5rem 0}.it.doute{background:var(--w)}
+.seg{display:flex;gap:.3rem;margin-top:.3rem}.seg button{flex:1;font-size:.9rem}
+.seg .on{font-weight:700;border:2px solid currentColor}.a{color:var(--a)}.b{color:var(--b)}
+small,.m{color:var(--m)}[hidden]{display:none!important}
+
+body{padding-bottom:5rem}
+header{background:#bf3b12;color:#fff;border-radius:18px;padding:1.1rem}
+header h1{font-weight:400;opacity:.85}
+header button{background:#fff;color:#bf3b12;border:0;font-weight:700}
+section{border-radius:14px}
+button,input,select{border-radius:10px;min-height:2.75rem}
+.go{background:#bf3b12;color:#fff;border:0}
+.photo{display:block;text-align:center;background:#bf3b12;color:#fff;border-radius:12px;padding:1.1rem;font-weight:700;cursor:pointer;margin-bottom:.7rem}
+.photo input{position:absolute;opacity:0;width:1px;height:1px}
+.photo:focus-within{outline:3px solid var(--a)}
+#q input{width:100%;margin-bottom:.5rem}
+#q select{flex:1}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--p);border-top:1px solid var(--l);padding:.4rem .4rem calc(.4rem + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0}nav .on{background:var(--bg);font-weight:700}
+details{border-bottom:1px solid var(--l);padding:.6rem 0}summary{cursor:pointer}
+</style>
+<main>
+<header><h1>Les comptes de la coloc</h1><div id="solde">…</div><button id="remb" hidden></button></header>
+<p id="msg" class="m" role="status"></p>
+<section id="login" hidden><input id="mail" type="email" placeholder="E-mail" aria-label="E-mail"> <input id="mdp" type="password" placeholder="Mot de passe" aria-label="Mot de passe"><button class="go" id="entrer">Se connecter</button></section>
+<div id="v-add">
+<section>
+<label class="photo">Prendre ou choisir une photo du ticket<input type="file" id="photo" accept="image/*"></label>
+<div class="row">Payé par <select id="payeur"></select><button id="manuel">Liste à la main</button></div>
+</section>
+<section id="ticket" hidden>
+<div class="row"><input id="titre" aria-label="Nom de la liste"></div>
+<div id="items"></div>
+<button id="plus">Ajouter un article</button>
+<p id="bilan"></p>
+<button class="go" id="save">Enregistrer la liste</button>
+<button class="go" id="copie">Copier pour Tricount</button>
+</section>
+<h2>Dépense sans ticket</h2>
+<section id="q">
+<input id="qnom" placeholder="Quoi ? (internet, pizza…)" aria-label="Libellé">
+<input id="qprix" type="number" inputmode="decimal" step=".01" min="0" placeholder="Montant en €" aria-label="Montant">
+<div class="row">Payé par <select id="qpayeur"></select></div>
+<div class="row" style="margin-top:.5rem">Pour <select id="qpour"></select></div>
+<button class="go" id="qok">Ajouter la dépense</button>
+</section>
+</div>
+<div id="v-hist" hidden><h2>Toutes les listes</h2><section id="histo"></section></div>
+<div id="v-set" hidden><h2>Les colocs</h2><section class="row"><input id="na" aria-label="Ton prénom"><input id="nb" aria-label="Prénom du coloc"></section>
+<h2>Habitudes apprises</h2><section id="habs"></section></div>
+</main>
+<nav><button data-v="add" class="on">Ajouter</button><button data-v="hist">Historique</button><button data-v="set">Réglages</button></nav>
+<script>
+const $=i=>document.getElementById(i);
+let sb=null,noms={a:"Moi",b:"Mon coloc"},habs={},hist=[],items=[],total=null,tid=null;
+const eur=c=>(c/100).toFixed(2).replace(".",",")+" €";
+const cle=s=>String(s).toUpperCase().normalize("NFD").replace(/[^A-Z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||"X";
+const DICO=[[/CRUESL/,"Cruesly"],[/PEPITO/,"Pépito"],[/E[VU]IAN/,"Eau Evian"],[/EDA[MN]/,"Edam"],[/PD[MN]/,"Pain de mie"],[/KNACKI/,"Knacki végétales"],[/MOUCHOIR/,"Mouchoirs"]];
+function courant(b){const d=DICO.find(([r])=>r.test(b.toUpperCase()));if(d)return d[1];const t=b.replace(/\*/g,"").replace(/\b\d+([.,]\d+)?\s?(X\s?\d+|KG|G|CL|ML|L)\b|\b\d{3}6\b|\bX\d+\b/gi,"").trim().toLowerCase()||b;return t[0].toUpperCase()+t.slice(1)}
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+const msg=t=>$("msg").textContent=t;
+function calc(){const p=$("payeur").value,o=p=="a"?"b":"a";let s=0,x=0,tot=0;
+for(const i of items){tot+=i.c;if(i.q=="p")s+=i.c;else if(i.q==o)x+=i.c}
+return{p,o,tot,du:x+Math.trunc(s/2)}}
+function bilan(){const r=calc();let t=`${noms[r.o]} doit ${eur(r.du)} à ${noms[r.p]} (total ${eur(r.tot)}).`;
+if(total!=null&&total!=r.tot)t+=` Attention : le ticket affiche ${eur(total)}, vérifie les lignes.`;
+if(items.some(i=>!i.q))t="Choisis qui prend chaque article surligné.";
+$("bilan").textContent=t}
+function dessine(){$("items").replaceChildren(...items.map((it,n)=>{
+const d=el("div",null,"it"+(it.sur?"":" doute")),h=el("div",null,"row"),nom=el("input"),prix=el("input"),sup=el("button","✕");
+nom.value=it.nom;nom.setAttribute("aria-label","Article");nom.onchange=()=>it.nom=nom.value;
+prix.value=(it.c/100).toFixed(2);prix.type="number";prix.step=".01";prix.style.maxWidth="6rem";prix.setAttribute("aria-label","Prix");
+prix.oninput=()=>{it.c=Math.round(prix.value*100)||0;bilan()};
+sup.setAttribute("aria-label","Supprimer");sup.onclick=()=>{items.splice(n,1);dessine()};
+h.append(nom,prix,sup);const g=el("div",null,"seg");
+for(const[q,l]of[["a",noms.a],["p","Partagé"],["b",noms.b]]){const b=el("button",l,q+(it.q==q?" on":""));b.onclick=()=>{it.q=q;it.sur=true;dessine()};g.append(b)}
+d.append(h);if(it.brut)d.append(el("small",it.brut));d.append(g);return d}));bilan()}
+function voir(v){for(const k of["add","hist","set"])$("v-"+k).hidden=k!=v;for(const b of document.querySelectorAll("nav button"))b.className=b.dataset.v==v?"on":"";scrollTo(0,0)}
+for(const b of document.querySelectorAll("nav button"))b.onclick=()=>voir(b.dataset.v);
+let date=null;
+function ouvre(){date=null;tid=Date.now().toString(36);$("ticket").hidden=false;dessine()}
+function selects(){const v=$("payeur").value||"a";$("payeur").replaceChildren(...["a","b"].map(k=>{const o=el("option",noms[k]);o.value=k;return o}));$("payeur").value=v;for(const id of["qpayeur","qpour"]){const e=$(id),w=e.value,L=(id=="qpour"?[["p","nous deux"]]:[]).concat([["a",noms.a],["b",noms.b]]);e.replaceChildren(...L.map(([k,n])=>{const o=el("option",n);o.value=k;return o}));e.value=w||L[0][0]}$("na").value=noms.a;$("nb").value=noms.b}
+function deux(b,f){let arm=false;b.onclick=()=>{if(arm)return f();arm=true;b.textContent="Confirmer ?"}}
+async function charge(){const{data,error}=await sb.from("docs").select("path,data");if(error)return msg("Impossible de charger les données.");
+hist=[];habs={};for(const l of data){const[c,id]=l.path.split("/");if(c=="tickets")hist.push({...l.data,id});else if(c=="habitudes")habs[id]=l.data;else if(id=="noms")noms=l.data}
+selects();rendu()}
+async function ecris(path,data){if(!sb)return false;const{error}=await(data?sb.from("docs").upsert({path,data}):sb.from("docs").delete().eq("path",path));if(error){msg("Enregistrement impossible. Vérifie la connexion.");return false}await charge();return true}
+function rendu(){let s=0;for(const h of hist)s+=h.p=="a"?h.du:-h.du;
+$("solde").textContent=s==0?"Vous êtes quittes":s>0?`${noms.b} doit ${eur(s)} à ${noms.a}`:`${noms.a} doit ${eur(-s)} à ${noms.b}`;
+const r=$("remb");r.hidden=!s;r.textContent="Marquer comme remboursé";
+deux(r,()=>ecris("tickets/r"+Date.now().toString(36),{titre:"Remboursement",p:s>0?"b":"a",du:Math.abs(s),t:Date.now()}));
+$("histo").replaceChildren(...[...hist].sort((x,y)=>y.t-x.t).map(h=>{const d=el("details"),x=el("button","Supprimer"),r=el("div",null,"row");
+d.append(el("summary",`${new Date(h.t).toLocaleDateString("fr-FR")}, ${h.titre} : ${eur(h.du)} pour ${noms[h.p]}`));
+if(h.items){d.append(el("p",`Payé par ${noms[h.p]}`,"m"),...h.items.map(i=>el("div",`${i.nom||"Article"} : ${eur(i.c)} (${i.q=="p"?"partagé":noms[i.q]})`)));
+const m=el("button","Modifier");m.onclick=()=>{items=h.items.map(i=>({...i}));total=null;$("payeur").value=h.p;$("titre").value=h.titre;ouvre();tid=h.id;date=h.t;voir("add")};r.append(m)}
+r.append(x);d.append(r);deux(x,()=>ecris("tickets/"+h.id));return d}));
+if(!hist.length)$("histo").textContent="Aucune liste enregistrée pour l’instant.";
+const ouverts=[...$("habs").querySelectorAll("details[open]")].map(d=>d.dataset.q);
+$("habs").replaceChildren(...[["p","Articles partagés"],["a",`Articles de ${noms.a}`],["b",`Articles de ${noms.b}`]].map(([q,titre])=>{const L=Object.entries(habs).filter(([,h])=>h.q==q),g=el("details");g.dataset.q=q;g.open=ouverts.includes(q);
+g.append(el("summary",`${titre} (${L.length})`),...L.map(([k,h])=>{const d=el("div",null,"it row"),x=el("button","Oublier");d.append(el("span",h.brut&&h.brut!=h.nom?`${h.nom} (${h.brut})`:h.nom),x);x.onclick=()=>ecris("habitudes/"+k);return d}));return g}))}
+async function reduit(f){try{const i=await createImageBitmap(f),k=Math.min(1,2200/Math.max(i.width,i.height)),c=el("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",.9))}catch(e){return f}}
+function analyse(txt){const L=[];let tot=null;for(const l of txt.split("\n")){const m=l.match(/^(.*?)\s*(-?\d{1,3})\s?[.,]\s?(\d{2})\s*(€|¢|E|EUR|C)?\W{0,3}$/i);if(!m)continue;
+const c=Math.round(parseFloat(m[2]+"."+m[3])*100);if(/TOTAL|A PAYER/i.test(l)){tot=c;break}
+const brut=m[1].replace(/^\W*\d\s+/,"").replace(/^[^A-Z0-9*]+|\s+\S?$/gi,"").replace(/^\*/,"").trim();
+if(brut.length>2&&!/TVA|MONTANT|CARTE|SANS CONTACT/i.test(brut))L.push({brut,c})}return{L,tot}}
+$("photo").onchange=async()=>{const f=$("photo").files[0];if(!f)return;msg("Lecture du ticket… (jusqu’à une minute la première fois)");
+try{const w=await Tesseract.createWorker("fra");await w.setParameters({tessedit_pageseg_mode:"6"});const{data}=await w.recognize(await reduit(f));await w.terminate();
+const{L,tot}=analyse(data.text);if(!L.length)throw 0;
+items=L.map(({brut,c})=>{const h=habs[cle(brut)];return{brut,c,nom:h&&h.nom!=brut?h.nom:courant(brut),q:h?h.q:"p",sur:!!h}});
+total=tot;const d=data.text.match(/\d\d\/\d\d\/\d{4}/);$("titre").value="Courses"+(d?" du "+d[0]:"");ouvre();msg("Vérifie les noms, les prix et les lignes surlignées.")}
+catch(e){msg("Lecture impossible. Reprends une photo à plat et bien éclairée, ou saisis à la main.")}
+$("photo").value=""};
+const ligne=()=>({nom:"",c:0,q:"p",sur:true});
+$("manuel").onclick=()=>{items=[ligne()];total=null;$("titre").value="Courses";ouvre()};
+$("plus").onclick=()=>{items.push(ligne());dessine()};
+$("payeur").onchange=()=>{if(!$("ticket").hidden)bilan()};
+$("save").onclick=async()=>{if(!items.length||items.some(i=>!i.q))return msg("Il reste des articles à attribuer.");
+if(!db)return msg("La sauvegarde n’est pas disponible ici.");
+const r=calc();$("save").disabled=true;
+if(await ecris("tickets/"+tid,{titre:$("titre").value,p:r.p,du:r.du,t:date||Date.now(),items})){
+for(const i of items)if(i.nom)await ecris("habitudes/"+cle(i.brut||i.nom),{nom:i.nom,brut:i.brut||"",q:i.q});
+$("ticket").hidden=true;msg("Ticket enregistré.")}$("save").disabled=false};
+$("copie").onclick=async()=>{if(items.some(i=>!i.q))return msg("Il reste des articles à attribuer.");const r=calc(),t=`${$("titre").value}\nTotal ${eur(r.tot)}, payé par ${noms[r.p]}\n${noms[r.p]} : ${eur(r.tot-r.du)}\n${noms[r.o]} : ${eur(r.du)}`;
+try{await navigator.clipboard.writeText(t);msg("Copié. Dans Tricount, répartis la dépense par montants.")}catch(e){msg(t)}};
+for(const i of["na","nb"])$(i).onchange=()=>{noms={a:$("na").value||"Moi",b:$("nb").value||"Mon coloc"};selects();rendu();dessine();ecris("config/noms",noms)};
+selects();rendu();
+$("qok").onclick=async()=>{const c=Math.round($("qprix").value*100),p=$("qpayeur").value,q=$("qpour").value,nom=$("qnom").value.trim()||"Dépense";
+if(!(c>0))return msg("Indique un montant.");if(!db)return msg("La sauvegarde n’est pas disponible ici.");
+const du=q=="p"?Math.trunc(c/2):q==p?0:c;$("qok").disabled=true;
+if(await ecris("tickets/"+Date.now().toString(36),{titre:nom,p,du,t:Date.now(),items:[{nom,c,q,sur:true}]})){$("qnom").value=$("qprix").value="";msg("Dépense ajoutée.")}$("qok").disabled=false};
+async function demarre(){const{data}=await sb.auth.getSession(),ok=!!data.session;$("login").hidden=ok;$("v-add").hidden=!ok;document.querySelector("nav").hidden=!ok;if(ok)charge()}
+if(window.supabase&&window.CONFIG){sb=supabase.createClient(CONFIG.url,CONFIG.cle);demarre();
+$("entrer").onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:$("mail").value,password:$("mdp").value});if(error)return msg("Connexion refusée. Vérifie l’e-mail et le mot de passe.");msg("");demarre()};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&$("login").hidden)charge()})}
+else msg("Configuration manquante : remplis config.js.");
+</script>
