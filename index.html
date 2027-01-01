@@ -9,9 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="config.js"></script>
 <style>
-:root{--bg:#faeee8;--p:#fff;--t:#2b1a14;--m:#75594f;--l:#ebd0c4;--a:#1f5fbf;--b:#7a3fa0;--w:#fff3bf;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b110e;--p:#2a1b16;--t:#f8ebe5;--m:#c2a498;--l:#4c342b;--a:#8ab4f8;--b:#d3a6ee;--w:#4a4220;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#1b110e;--p:#2a1b16;--t:#f8ebe5;--m:#c2a498;--l:#4c342b;--a:#8ab4f8;--b:#d3a6ee;--w:#4a4220;color-scheme:dark}
+:root{--bg:#1b110e;--p:#2a1b16;--t:#f8ebe5;--m:#c2a498;--l:#4c342b;--a:#8ab4f8;--b:#d3a6ee;--w:#4a4220;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif}
 main{max-width:34rem;margin:auto;padding:1rem}h1{font-size:1.1rem;margin:0}h2{font-size:1rem;margin:1.5rem 0 .5rem}
 #solde{font-size:2rem;font-weight:700;line-height:1.15;margin:.6rem 0}
@@ -39,6 +37,11 @@ button,input,select{border-radius:10px;min-height:2.75rem}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--p);border-top:1px solid var(--l);padding:.4rem .4rem calc(.4rem + env(safe-area-inset-bottom,0px))}
 nav button{flex:1;border:0}nav .on{background:var(--bg);font-weight:700}
 details{border-bottom:1px solid var(--l);padding:.6rem 0}summary{cursor:pointer}
+.alt{display:block;text-align:center;text-decoration:underline;padding:.4rem;margin-bottom:.7rem;cursor:pointer}.alt input{position:absolute;opacity:0;width:1px}
+.art{background:var(--bg);border-radius:12px;padding:.7rem;margin:.6rem 0;border-left:4px solid transparent}.art.doute{border-left-color:#ffb020}
+.tete{display:flex;gap:.4rem;align-items:center}.tete input{background:none;border:0;padding:0;min-height:2rem;min-width:0}.tete .nom{flex:1;font-weight:700;font-size:1.05rem}.tete .prix{width:4.5rem;text-align:right}.tete button{border:0;background:none;color:var(--m);min-height:2rem}
+.art small{display:block;font-size:.75rem}.art .seg button{min-height:2.25rem;padding:.2rem;background:none}.art .seg .on{background:var(--p)}
+#msg:not(:empty){position:fixed;left:1rem;right:1rem;bottom:5.5rem;background:var(--t);color:var(--bg);padding:.7rem;border-radius:10px;z-index:5;margin:0;pointer-events:none}
 </style>
 <main>
 <header><h1>Les comptes de la coloc</h1><div id="solde">…</div><button id="remb" hidden></button></header>
@@ -46,7 +49,8 @@ details{border-bottom:1px solid var(--l);padding:.6rem 0}summary{cursor:pointer}
 <section id="login" hidden><input id="mail" type="email" placeholder="E-mail" aria-label="E-mail"> <input id="mdp" type="password" placeholder="Mot de passe" aria-label="Mot de passe"><button class="go" id="entrer">Se connecter</button></section>
 <div id="v-add">
 <section>
-<label class="photo">Prendre ou choisir une photo du ticket<input type="file" id="photo" accept="image/*"></label>
+<label class="photo">📷 Prendre le ticket en photo<input type="file" id="photo" accept="image/*" capture="environment"></label>
+<label class="alt">Importer une image<input type="file" id="import" accept="image/*"></label>
 <div class="row">Payé par <select id="payeur"></select><button id="manuel">Liste à la main</button></div>
 </section>
 <section id="ticket" hidden>
@@ -76,10 +80,10 @@ const $=i=>document.getElementById(i);
 let sb=null,noms={a:"Moi",b:"Mon coloc"},habs={},hist=[],items=[],total=null,tid=null;
 const eur=c=>(c/100).toFixed(2).replace(".",",")+" €";
 const cle=s=>String(s).toUpperCase().normalize("NFD").replace(/[^A-Z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||"X";
-const DICO=[[/CRUESL/,"Cruesly"],[/PEPITO/,"Pépito"],[/E[VU]IAN/,"Eau Evian"],[/EDA[MN]/,"Edam"],[/PD[MN]/,"Pain de mie"],[/KNACKI/,"Knacki végétales"],[/MOUCHOIR/,"Mouchoirs"]];
+const DICO=[[/JUS\b/,"Jus de fruits"],[/CRUESL/,"Cruesly"],[/PEPITO/,"Pépito"],[/E[VU]IAN/,"Eau Evian"],[/EDA[MN]/,"Edam"],[/PD[MN]/,"Pain de mie"],[/KNACKI/,"Knacki végétales"],[/MOUCHOIR/,"Mouchoirs"],[/LAIT/,"Lait"],[/OEUF/,"Œufs"],[/BEUR/,"Beurre"],[/YAO?U?R|YRT/,"Yaourts"],[/FROMAGE BL|FRO?M BLC/,"Fromage blanc"],[/EMMENT|EMMTL/,"Emmental"],[/MOZZA/,"Mozzarella"],[/CAMEMB/,"Camembert"],[/COMTE/,"Comté"],[/CHEVRE/,"Fromage de chèvre"],[/CREME FR|CR FRAI/,"Crème fraîche"],[/JAMB|JBON/,"Jambon"],[/POULET|PLT/,"Poulet"],[/STEAK|STK|HACHE/,"Steak haché"],[/SAUCIS/,"Saucisses"],[/LARDON/,"Lardons"],[/THON/,"Thon"],[/SAUMON|SAUM/,"Saumon"],[/PATE[S ]|SPAGH|PENNE|COQUIL|FUSIL/,"Pâtes"],[/\bRIZ\b/,"Riz"],[/FARINE/,"Farine"],[/SUCRE/,"Sucre"],[/HUILE/,"Huile"],[/CAFE/,"Café"],[/\bTHE\b/,"Thé"],[/CEREAL|MUESLI/,"Céréales"],[/CHOCO|CHOC\b/,"Chocolat"],[/BISC|BN\b/,"Biscuits"],[/CHIPS/,"Chips"],[/COMPOTE/,"Compote"],[/CONFIT/,"Confiture"],[/NUTELLA/,"Nutella"],[/BAGUET|BAGT/,"Baguette"],[/BRIOCHE|BRIOC/,"Brioche"],[/TORTIL|WRAP/,"Tortillas"],[/PIZZA|PIZ\b/,"Pizza"],[/SOUPE/,"Soupe"],[/TOMAT|TOM\b/,"Tomates"],[/POMME.? ?DE ?T|PDT/,"Pommes de terre"],[/POMME/,"Pommes"],[/BANANE|BANAN/,"Bananes"],[/CAROT/,"Carottes"],[/OIGNON/,"Oignons"],[/SALADE|SAL\b/,"Salade"],[/COURGET/,"Courgettes"],[/CONCOMB/,"Concombre"],[/AVOCAT/,"Avocats"],[/CHAMPIG/,"Champignons"],[/CITRON/,"Citrons"],[/CLEMENT/,"Clémentines"],[/ORANGE/,"Oranges"],[/COCA/,"Coca-Cola"],[/BIERE/,"Bière"],[/\bVIN\b/,"Vin"],[/CRISTAL|VOLVIC|CONTREX|EAU\b/,"Eau"],[/PQ\b|PAP.? ?TOIL|HYG/,"Papier toilette"],[/ESSUIE|SOPAL/,"Essuie-tout"],[/LESSIV/,"Lessive"],[/VAISSEL|LIQ.? ?V/,"Liquide vaisselle"],[/EPONGE/,"Éponges"],[/SAC.? ?POUB/,"Sacs poubelle"],[/SHAMP|SHP\b/,"Shampoing"],[/DOUCHE|GEL DCH/,"Gel douche"],[/DENTIF/,"Dentifrice"],[/DEO\b/,"Déodorant"],[/BAD PROTEC|PANSEM/,"Pansements"]];
 function courant(b){const d=DICO.find(([r])=>r.test(b.toUpperCase()));if(d)return d[1];const t=b.replace(/\*/g,"").replace(/\b\d+([.,]\d+)?\s?(X\s?\d+|KG|G|CL|ML|L)\b|\b\d{3}6\b|\bX\d+\b/gi,"").trim().toLowerCase()||b;return t[0].toUpperCase()+t.slice(1)}
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
-const msg=t=>$("msg").textContent=t;
+let mt;const msg=t=>{$("msg").textContent=t;clearTimeout(mt);if(!t.includes("…"))mt=setTimeout(()=>$("msg").textContent="",4000)};
 function calc(){const p=$("payeur").value,o=p=="a"?"b":"a";let s=0,x=0,tot=0;
 for(const i of items){tot+=i.c;if(i.q=="p")s+=i.c;else if(i.q==o)x+=i.c}
 return{p,o,tot,du:x+Math.trunc(s/2)}}
@@ -88,14 +92,12 @@ if(total!=null&&total!=r.tot)t+=` Attention : le ticket affiche ${eur(total)}, v
 if(items.some(i=>!i.q))t="Choisis qui prend chaque article surligné.";
 $("bilan").textContent=t}
 function dessine(){$("items").replaceChildren(...items.map((it,n)=>{
-const d=el("div",null,"it"+(it.sur?"":" doute")),h=el("div",null,"row"),nom=el("input"),prix=el("input"),sup=el("button","✕");
-nom.value=it.nom;nom.setAttribute("aria-label","Article");nom.onchange=()=>it.nom=nom.value;
-prix.value=(it.c/100).toFixed(2);prix.type="number";prix.step=".01";prix.style.maxWidth="6rem";prix.setAttribute("aria-label","Prix");
-prix.oninput=()=>{it.c=Math.round(prix.value*100)||0;bilan()};
-sup.setAttribute("aria-label","Supprimer");sup.onclick=()=>{items.splice(n,1);dessine()};
-h.append(nom,prix,sup);const g=el("div",null,"seg");
-for(const[q,l]of[["a",noms.a],["p","Partagé"],["b",noms.b]]){const b=el("button",l,q+(it.q==q?" on":""));b.onclick=()=>{it.q=q;it.sur=true;dessine()};g.append(b)}
-d.append(h);if(it.brut)d.append(el("small",it.brut));d.append(g);return d}));bilan()}
+const d=el("div",null,"art"+(it.sur?"":" doute")),h=el("div",null,"tete"),nom=el("input",null,"nom"),prix=el("input",null,"prix"),sup=el("button","✕");
+nom.value=it.nom;nom.placeholder="Article";nom.setAttribute("aria-label","Article");nom.onchange=()=>it.nom=nom.value;
+prix.value=(it.c/100).toFixed(2);prix.type="number";prix.inputMode="decimal";prix.step=".01";prix.setAttribute("aria-label","Prix");prix.oninput=()=>{it.c=Math.round(prix.value*100)||0;bilan()};
+sup.setAttribute("aria-label","Supprimer");sup.onclick=()=>{items.splice(n,1);dessine()};h.append(nom,prix,el("span","€"),sup);
+const g=el("div",null,"seg");for(const[q,l]of[["a",noms.a],["p","Partagé"],["b",noms.b]]){const b=el("button",l,q+(it.q==q?" on":""));b.onclick=()=>{it.q=q;it.sur=true;dessine()};g.append(b)}
+d.append(h);if(it.brut)d.append(el("small",it.brut,"m"));d.append(g);return d}));bilan()}
 function voir(v){for(const k of["add","hist","set"])$("v-"+k).hidden=k!=v;for(const b of document.querySelectorAll("nav button"))b.className=b.dataset.v==v?"on":"";scrollTo(0,0)}
 for(const b of document.querySelectorAll("nav button"))b.onclick=()=>voir(b.dataset.v);
 let date=null;
@@ -120,23 +122,25 @@ const ouverts=[...$("habs").querySelectorAll("details[open]")].map(d=>d.dataset.
 $("habs").replaceChildren(...[["p","Articles partagés"],["a",`Articles de ${noms.a}`],["b",`Articles de ${noms.b}`]].map(([q,titre])=>{const L=Object.entries(habs).filter(([,h])=>h.q==q),g=el("details");g.dataset.q=q;g.open=ouverts.includes(q);
 g.append(el("summary",`${titre} (${L.length})`),...L.map(([k,h])=>{const d=el("div",null,"it row"),x=el("button","Oublier");d.append(el("span",h.brut&&h.brut!=h.nom?`${h.nom} (${h.brut})`:h.nom),x);x.onclick=()=>ecris("habitudes/"+k);return d}));return g}))}
 async function reduit(f){try{const i=await createImageBitmap(f),k=Math.min(1,2200/Math.max(i.width,i.height)),c=el("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",.9))}catch(e){return f}}
+function ecart(a,b){let r=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let d=r[0];r[0]=i;for(let j=1;j<=b.length;j++){const t=r[j];r[j]=Math.min(r[j]+1,r[j-1]+1,d+(a[i-1]!=b[j-1]));d=t}}return r[b.length]}
+function connu(b){const k=cle(b);return habs[k]||Object.entries(habs).find(([x])=>k.length>6&&ecart(k,x)<=2)?.[1]}
 function analyse(txt){const L=[];let tot=null;for(const l of txt.split("\n")){const m=l.match(/^(.*?)\s*(-?\d{1,3})\s?[.,]\s?(\d{2})\s*(€|¢|E|EUR|C)?\W{0,3}$/i);if(!m)continue;
 const c=Math.round(parseFloat(m[2]+"."+m[3])*100);if(/TOTAL|A PAYER/i.test(l)){tot=c;break}
 const brut=m[1].replace(/^\W*\d\s+/,"").replace(/^[^A-Z0-9*]+|\s+\S?$/gi,"").replace(/^\*/,"").trim();
 if(brut.length>2&&!/TVA|MONTANT|CARTE|SANS CONTACT/i.test(brut))L.push({brut,c})}return{L,tot}}
-$("photo").onchange=async()=>{const f=$("photo").files[0];if(!f)return;msg("Lecture du ticket… (jusqu’à une minute la première fois)");
+$("photo").onchange=$("import").onchange=async e=>{const f=e.target.files[0];if(!f)return;msg("Lecture du ticket… (jusqu’à une minute la première fois)");
 try{const w=await Tesseract.createWorker("fra");await w.setParameters({tessedit_pageseg_mode:"6"});const{data}=await w.recognize(await reduit(f));await w.terminate();
 const{L,tot}=analyse(data.text);if(!L.length)throw 0;
-items=L.map(({brut,c})=>{const h=habs[cle(brut)];return{brut,c,nom:h&&h.nom!=brut?h.nom:courant(brut),q:h?h.q:"p",sur:!!h}});
+items=L.map(({brut,c})=>{const h=connu(brut);return{brut,c,nom:h&&h.nom!=brut?h.nom:courant(brut),q:h?h.q:"p",sur:!!h}});
 total=tot;const d=data.text.match(/\d\d\/\d\d\/\d{4}/);$("titre").value="Courses"+(d?" du "+d[0]:"");ouvre();msg("Vérifie les noms, les prix et les lignes surlignées.")}
 catch(e){msg("Lecture impossible. Reprends une photo à plat et bien éclairée, ou saisis à la main.")}
-$("photo").value=""};
+e.target.value=""};
 const ligne=()=>({nom:"",c:0,q:"p",sur:true});
 $("manuel").onclick=()=>{items=[ligne()];total=null;$("titre").value="Courses";ouvre()};
 $("plus").onclick=()=>{items.push(ligne());dessine()};
 $("payeur").onchange=()=>{if(!$("ticket").hidden)bilan()};
 $("save").onclick=async()=>{if(!items.length||items.some(i=>!i.q))return msg("Il reste des articles à attribuer.");
-if(!db)return msg("La sauvegarde n’est pas disponible ici.");
+if(!sb)return msg("La sauvegarde n’est pas disponible ici.");
 const r=calc();$("save").disabled=true;
 if(await ecris("tickets/"+tid,{titre:$("titre").value,p:r.p,du:r.du,t:date||Date.now(),items})){
 for(const i of items)if(i.nom)await ecris("habitudes/"+cle(i.brut||i.nom),{nom:i.nom,brut:i.brut||"",q:i.q});
@@ -146,7 +150,7 @@ try{await navigator.clipboard.writeText(t);msg("Copié. Dans Tricount, répartis
 for(const i of["na","nb"])$(i).onchange=()=>{noms={a:$("na").value||"Moi",b:$("nb").value||"Mon coloc"};selects();rendu();dessine();ecris("config/noms",noms)};
 selects();rendu();
 $("qok").onclick=async()=>{const c=Math.round($("qprix").value*100),p=$("qpayeur").value,q=$("qpour").value,nom=$("qnom").value.trim()||"Dépense";
-if(!(c>0))return msg("Indique un montant.");if(!db)return msg("La sauvegarde n’est pas disponible ici.");
+if(!(c>0))return msg("Indique un montant.");if(!sb)return msg("La sauvegarde n’est pas disponible ici.");
 const du=q=="p"?Math.trunc(c/2):q==p?0:c;$("qok").disabled=true;
 if(await ecris("tickets/"+Date.now().toString(36),{titre:nom,p,du,t:Date.now(),items:[{nom,c,q,sur:true}]})){$("qnom").value=$("qprix").value="";msg("Dépense ajoutée.")}$("qok").disabled=false};
 async function demarre(){const{data}=await sb.auth.getSession(),ok=!!data.session;$("login").hidden=ok;$("v-add").hidden=!ok;document.querySelector("nav").hidden=!ok;if(ok)charge()}
