@@ -15,6 +15,7 @@ const ligne=(l,v,c)=>{const d=el("div",null,c||"lig");d.append(el("span",l),el("
 const L=[ligne("Total",r.tot,"lig tot"),ligne(`${noms[r.p]} paye sa part`,r.tot-r.du),ligne(`${noms[r.o]} paye sa part`,r.du)];
 if(total!=null&&total!=r.tot)L.unshift(el("p",`⚠️ Problème de scan : le ticket indique ${eur(total)}, mais la somme des articles fait ${eur(r.tot)}. Vérifie les prix et les articles manquants.`,"err"));
 else if(total==null&&scan)L.unshift(el("p","⚠️ Problème de scan : le total du ticket n’a pas été lu. Vérifie les articles.","err"));
+if(items.some(i=>!i.c))L.unshift(el("p","⚠️ Un article a un prix à 0 € : complète-le.","err"));
 if(items.some(i=>!i.q))L.push(el("p","Choisis qui prend chaque article surligné.","err"));
 B.replaceChildren(...L)}
 function dessine(){$("items").replaceChildren(...items.map((it,n)=>{
@@ -27,8 +28,8 @@ const g=el("div",null,"seg");for(const[q,l]of[["a",noms.a],["p","Partagé"],["b"
 d.append(h);if(it.brut){const s=el("small",it.brut+" · ","m"),a=el("a","Chercher sur Google");a.href="https://www.google.com/search?q="+encodeURIComponent(it.brut+" Carrefour");a.target="_blank";a.rel="noopener";s.append(a);d.append(s)}d.append(g);return d}));bilan()}
 function voir(v){for(const k of["add","hist","set"])$("v-"+k).hidden=k!=v;for(const b of document.querySelectorAll("nav button"))b.className=b.dataset.v==v?"on":"";scrollTo(0,0)}
 for(const b of document.querySelectorAll("nav button"))b.onclick=()=>voir(b.dataset.v);
-let date=null,scan=false;
-function ouvre(){date=null;scan=false;$("payeur").value=moi();tid=Date.now().toString(36);$("ticket").hidden=false;dessine()}
+let date=null,scan=false,anciens=[];
+function ouvre(){$("jour").value="";anciens=[];date=null;scan=false;$("payeur").value=moi();tid=Date.now().toString(36);$("ticket").hidden=false;dessine()}
 function selects(){const v=$("payeur").value||"a";$("payeur").replaceChildren(...["a","b"].map(k=>{const o=el("option",noms[k]);o.value=k;return o}));$("payeur").value=v;for(const id of["qpayeur","qpour"]){const e=$(id),w=e.value,L=(id=="qpour"?[["p","nous deux"]]:[]).concat([["a",noms.a],["b",noms.b]]);e.replaceChildren(...L.map(([k,n])=>{const o=el("option",n);o.value=k;return o}));e.value=w||L[0][0]}$("na").value=noms.a;const ms=$("moiSel");ms.replaceChildren(...["a","b"].map(k=>{const o=el("option",noms[k]);o.value=k;return o}));ms.value=moi();$("nb").value=noms.b}
 function deux(b,f){let arm=false;b.onclick=()=>{if(arm)return f();arm=true;b.textContent="Confirmer ?"}}
 async function charge(discret){const{data,error}=await sb.from("docs").select("path,data");if(error)return discret||msg(error.code=="PGRST205"||error.code=="42P01"?"La table n’existe pas : exécute base.sql dans Supabase.":"Impossible de charger les données.");
@@ -42,7 +43,7 @@ deux(r,()=>ecris("tickets/r"+Date.now().toString(36),{titre:"Remboursement",p:s>
 $("histo").replaceChildren(...[...hist].sort((x,y)=>y.t-x.t).map(h=>{const d=el("details"),x=el("button","Supprimer"),r=el("div",null,"row");
 const tot=h.items?somme(h.items):h.du,quand=/\d\d\/\d\d\/\d{4}/.test(h.titre)?"":` du ${new Date(h.t).toLocaleDateString("fr-FR")}`,su=el("summary",h.titre+quand);su.append(el("b",eur(tot),"droite"));d.append(su);
 if(h.items){d.append(el("p",`Payé par ${noms[h.p]} · ${noms[h.p]} : ${eur(tot-h.du)} · ${noms[h.p=="a"?"b":"a"]} : ${eur(h.du)}`,"m"),...h.items.map(i=>el("div",`${i.nom||"Article"} : ${eur(i.c)} (${i.q=="p"?"partagé":noms[i.q]})`)));
-const m=el("button","Modifier");m.onclick=()=>{items=h.items.map(i=>({...i}));total=h.ticket??null;$("titre").value=h.titre;ouvre();$("payeur").value=h.p;bilan();tid=h.id;date=h.t;voir("add")};r.append(m)}
+const m=el("button","Modifier");m.onclick=()=>{items=h.items.map(i=>({...i}));total=h.ticket??null;const D=h.titre.match(/ du (\d\d)\/(\d\d)\/(\d{4})$/);$("titre").value=h.titre.replace(/ du [\d\/]+$/,"");ouvre();if(D)$("jour").value=`${D[3]}-${D[2]}-${D[1]}`;$("payeur").value=h.p;bilan();tid=h.id;date=h.t;anciens=h.items.map(i=>({...i}));voir("add")};r.append(m)}
 r.append(x);d.append(r);deux(x,()=>ecris("tickets/"+h.id));return d}));
 if(!hist.length)$("histo").textContent="Aucune liste enregistrée pour l’instant.";
 const ouverts=[...$("habs").querySelectorAll("details[open]")].map(d=>d.dataset.q);
@@ -62,7 +63,12 @@ function fusion(P){const best=[...P].sort((a,b)=>b.L.length-a.L.length||b.L.filt
 const nu=b=>cle(b).replace(/[^A-Z]/g,"");
 const L=best.L.map(x=>{const v=P.map(r=>r.L.find(y=>ecart(nu(x.brut),nu(y.brut))<=nu(x.brut).length*.35)).filter(Boolean);
 return{brut:(vote(v.map(y=>y.brut))||x.brut).replace(/^(?:\S{1,3}\s+)?[*x«+#£&]\s?(?=[A-Z0-9])/,"").replace(/(\s+[a-z.]{1,3})+$/,""),c:vote(v.map(y=>y.c).filter(c=>c))||0}});
-const z=L.filter(x=>!x.c);if(tot&&z.length==1&&tot>somme(L)){z[0].c=tot-somme(L);z[0].deduit=1}return{L,tot}}
+return{L,tot}}
+function cleHab(i){const k=cle(i.brut||i.nom);if(habs[k])return k;const p=Object.entries(habs).find(([x,h])=>(k.length>6&&ecart(k,x)<=2)||cle(h.nom)==cle(i.nom));return p?p[0]:k}
+async function apprend(list,avant){const maj={};const lis=i=>{const k=cleHab(i),h=maj[k]||habs[k];return[k,h,{...(h?h.n||{[h.q]:1}:{})}]};
+for(const i of avant){const[k,h,n]=lis(i);if(h&&n[i.q]){n[i.q]--;maj[k]={...h,n}}}
+for(const i of list){if(!i.nom)continue;const[k,h,n]=lis(i);n[i.q]=(n[i.q]||0)+1;const max=Math.max(...Object.values(n)),q=n[i.q]==max?i.q:Object.keys(n).find(x=>n[x]==max);maj[k]={nom:i.nom,brut:i.brut||h?.brut||"",q,n}}
+for(const[k,v]of Object.entries(maj)){habs[k]=v;await ecris("habitudes/"+k,v)}}
 function analyse(txt){let L=[],tot=null,tots=[];for(const l of txt.split("\n")){
 if(/DESCRIPTION|MONTANT|QTE ?[xX]/i.test(l)){L=[];continue}
 const m=l.match(/^(.*?)\s*(-?\d{1,3})\s?[.,]\s?(\d{2})[68]?(?!\d)\D{0,10}\d?\D{0,6}$/),c=m?Math.round(parseFloat(m[2]+"."+m[3])*100):0;
@@ -72,23 +78,26 @@ const tva=/^\W*[5-8]\s+.*[A-Z]{3}/.test(l);if(!m&&!tva)continue;
 const brut=(m?m[1]:l.replace(/\s+\S*,?\s?\d{2}\s?€.*$/,"")).replace(/^\W*\d\s+/,"").replace(/^[^A-Z0-9]+|\s+\S?$/gi,"").trim();
 if((brut.match(/[A-Z]/gi)||[]).length>2&&!/TVA|CARTE|TEL ?:|OUVERT|BIENVENUE/i.test(brut))L.push({brut,c})}
 const n=L.length;if(n>1&&L[n-1].c==L.slice(0,-1).reduce((a,x)=>a+x.c,0))tot=L.pop().c;return{L,tot,tots}}
-$("photo").onchange=$("import").onchange=async e=>{const f=e.target.files[0];if(!f)return;msg("Lecture du ticket… (jusqu’à une minute la première fois)");
+const vide=()=>{items=[];total=null;$("ticket").hidden=true};
+$("photo").onclick=$("import").onclick=vide;
+$("photo").onchange=$("import").onchange=async e=>{const f=e.target.files[0];if(!f)return;vide();$("charge").hidden=false;msg("");
 try{const w=await Tesseract.createWorker("fra");await w.setParameters({tessedit_pageseg_mode:"6"});const P=[];let texte="";
-for(const[large,T,div]of[[1800,.78,60],[2300,.88,40],[1800,.88,40],[1500,.85,75]]){const{data}=await w.recognize(await reduit(f,large,T,div));texte+=data.text;P.push(analyse(data.text));if(juste(P[P.length-1]))break;msg("Lecture du ticket… nouvel essai pour vérifier les prix…")}
+for(const[large,T,div]of[[1800,.78,60],[2300,.88,40],[1800,.88,40],[1500,.85,75]]){const{data}=await w.recognize(await reduit(f,large,T,div));texte+=data.text;P.push(analyse(data.text));if(juste(P[P.length-1]))break;null}
 await w.terminate();const r=fusion(P);
 const{L,tot}=r,data={text:texte};if(!L.length)throw 0;
-items=L.map(({brut,c,deduit})=>{const h=connu(brut);return{brut,c,nom:h&&h.nom!=brut?h.nom:courant(brut),q:h?h.q:"p",sur:!!h&&c!=0&&!deduit}});
-total=tot;const d=data.text.match(/\d\d\/\d\d\/\d{4}/);$("titre").value="Courses"+(d?" du "+d[0]:"");ouvre();scan=true;bilan();msg("Vérifie les noms, les prix et les lignes surlignées.")}
+items=L.map(({brut,c,deduit})=>{const h=connu(brut)||Object.values(habs).find(x=>cle(x.nom)==cle(courant(brut)));return{brut,c,nom:h&&h.nom!=brut?h.nom:courant(brut),q:h?h.q:"p",sur:!!h&&c!=0&&!deduit}});
+total=tot;const dates=[...data.text.matchAll(/([0-3]\d)\s?[\/|]\s?([01]\d)\s?[\/|]\s?(20\d\d)/g)].map(m=>`${m[3]}-${m[2]}-${m[1]}`).filter(d=>Date.parse(d)<=Date.now());$("titre").value="Courses";
+ouvre();$("jour").value=vote(dates)||"";scan=true;bilan();msg(dates.length?"Vérifie les noms, les prix et les lignes surlignées.":"Date non lue : choisis-la avant d’enregistrer.")}
 catch(e){msg("Lecture impossible. Reprends une photo à plat et bien éclairée, ou saisis à la main.")}
-e.target.value=""};
+$("charge").hidden=true;e.target.value=""};
 const ligne=()=>({nom:"",c:0,q:"p",sur:true});
 $("plus").onclick=()=>{items.push(ligne());dessine()};
 $("payeur").onchange=()=>{if(!$("ticket").hidden)bilan()};
 $("save").onclick=async()=>{if(!items.length||items.some(i=>!i.q))return msg("Il reste des articles à attribuer.");
 if(!sb)return msg("La sauvegarde n’est pas disponible ici.");
 const r=calc();$("save").disabled=true;
-if(await ecris("tickets/"+tid,{titre:$("titre").value,p:r.p,du:r.du,t:date||Date.now(),ticket:total,items})){
-for(const i of items)if(i.nom)await ecris("habitudes/"+cle(i.brut||i.nom),{nom:i.nom,brut:i.brut||"",q:i.q});
+if(await ecris("tickets/"+tid,{titre:$("titre").value+($("jour").value?" du "+$("jour").value.split("-").reverse().join("/"):""),p:r.p,du:r.du,t:date||Date.now(),ticket:total,items})){
+await apprend(items,anciens);anciens=[];
 $("ticket").hidden=true;msg("Ticket enregistré.")}$("save").disabled=false};
 $("moiSel").onchange=()=>{try{localStorage.setItem("moi",$("moiSel").value)}catch(e){}$("qpayeur").value=moi();$("payeur").value=moi();if(!$("ticket").hidden)bilan()};
 for(const i of["na","nb"])$(i).onchange=()=>{noms={a:$("na").value||"Moi",b:$("nb").value||"Mon coloc"};selects();rendu();dessine();ecris("config/noms",noms)};
