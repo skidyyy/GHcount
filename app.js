@@ -10,14 +10,14 @@ const moi=()=>{try{return localStorage.getItem("moi")||"a"}catch(e){return"a"}};
 function calc(){const p=$("payeur").value,o=p=="a"?"b":"a";let s=0,x=0,tot=0;
 for(const i of items){tot+=i.c;if(i.q=="p")s+=i.c;else if(i.q==o)x+=i.c}
 return{p,o,tot,du:x+Math.trunc(s/2)}}
-const ligne_nb=n=>{const d=el("div",null,"lig");d.append(el("span","Articles détectés"),el("b",nbTicket==null?String(n):`${n} sur ${nbTicket}`));return d};
+const ligne_nb=n=>{const d=el("div",null,"lig");d.append(el("span","Articles détectés"),el("b",nbTicket==null?String(n):`${n} sur ${nbTicket}`));if(n!=items.length)d.firstChild.textContent+=` (${items.length} lignes)`;return d};
 function bilan(){const r=calc(),B=$("bilan");
 const ligne=(l,v,c)=>{const d=el("div",null,c||"lig");d.append(el("span",l),el("b",eur(v)));return d};
 const L=[ligne("Total",r.tot,"lig tot"),ligne(`${noms[r.p]} paye sa part`,r.tot-r.du),ligne(`${noms[r.o]} paye sa part`,r.du)];
 if(total!=null&&total!=r.tot)L.unshift(el("p",`⚠️ Problème de scan : le ticket indique ${eur(total)}, mais la somme des articles fait ${eur(r.tot)}. Vérifie les prix et les articles manquants.`,"err"));
 else if(total==null&&scan)L.unshift(el("p","⚠️ Problème de scan : le total du ticket n’a pas été lu. Vérifie les articles.","err"));
 if(items.some(i=>!i.c))L.unshift(el("p","⚠️ Un article a un prix à 0 € : complète-le.","err"));
-const n=items.reduce((a,i)=>a+(+(String(i.brut||"").match(/(\d+)\s*[xX]\s*\d+[.,]\d\d/)?.[1])||1),0);
+const n=items.reduce((a,i)=>a+(i.qte||1),0);
 L.unshift(ligne_nb(n));if(nbTicket!=null&&nbTicket!=n)L.unshift(el("p",`⚠️ Problème de scan : le ticket annonce ${nbTicket} article(s), ${n} détecté(s).`,"err"));
 else if(nbTicket==null&&scan)L.unshift(el("p","⚠️ Le nombre d’articles n’a pas été lu sur le ticket.","err"));
 if(items.some(i=>!i.q))L.push(el("p","Choisis qui prend chaque article surligné.","err"));
@@ -29,7 +29,7 @@ const f=()=>(it.c/100).toFixed(2).replace(".",",");prix.value=f();prix.type="tex
 prix.oninput=()=>{it.c=Math.round(parseFloat(prix.value.replace(",","."))*100)||0;bilan()};prix.onblur=()=>prix.value=f();
 sup.setAttribute("aria-label","Supprimer");sup.onclick=()=>{items.splice(n,1);dessine()};h.append(nom,prix,el("span","€"),sup);
 const g=el("div",null,"seg");for(const[q,l]of[["a",noms.a],["p","Partagé"],["b",noms.b]]){const b=el("button",l,q+(it.q==q?" on":""));b.onclick=()=>{it.q=q;it.sur=true;dessine()};g.append(b)}
-d.append(h);if(it.brut){const s=el("small",it.brut+" · ","m"),a=el("a","Chercher sur Google");a.href="https://www.google.com/search?q="+encodeURIComponent(it.brut+" Carrefour");a.target="_blank";a.rel="noopener";s.append(a);d.append(s)}d.append(g);return d}));bilan()}
+d.append(h);if(it.qte>1)d.append(el("small",`En ${it.qte} exemplaires`,"m"));if(it.brut){const s=el("small",it.brut+" · ","m"),a=el("a","Chercher sur Google");a.href="https://www.google.com/search?q="+encodeURIComponent(it.brut+" Carrefour");a.target="_blank";a.rel="noopener";s.append(a);d.append(s)}d.append(g);return d}));bilan()}
 function voir(v){for(const k of["add","hist","set"])$("v-"+k).hidden=k!=v;for(const b of document.querySelectorAll("nav button"))b.className=b.dataset.v==v?"on":"";scrollTo(0,0)}
 for(const b of document.querySelectorAll("nav button"))b.onclick=()=>voir(b.dataset.v);
 let date=null,scan=false,anciens=[],nbTicket=null;
@@ -59,14 +59,15 @@ for(let y=0;y<H;y++){let l=0;for(let u=0;u<W;u++){const p=y*W+u;g[p]=.3*d[4*p]+.
 for(let y=0;y<H;y++)for(let u=0;u<W;u++){const a=Math.max(0,u-R),b=Math.min(W,u+R+1),h=Math.max(0,y-R),e=Math.min(H,y+R+1),m=(S[e*(W+1)+b]-S[h*(W+1)+b]-S[e*(W+1)+a]+S[h*(W+1)+a])/((b-a)*(e-h)),p=4*(y*W+u);d[p]=d[p+1]=d[p+2]=g[y*W+u]<m*T?0:255}
 x.putImageData(im,0,0);return c}
 function ecart(a,b){let r=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let d=r[0];r[0]=i;for(let j=1;j<=b.length;j++){const t=r[j];r[j]=Math.min(r[j]+1,r[j-1]+1,d+(a[i-1]!=b[j-1]));d=t}}return r[b.length]}
-function connu(b){const k=cle(b);return habs[k]||Object.entries(habs).find(([x])=>k.length>6&&ecart(k,x)<=2)?.[1]}
+const lettres=b=>cle(String(b).replace(/\d+([.,]\d+)?\s?(KG|G|CL|ML|L)\b/gi,"")).replace(/[^A-Z]/g,"");
+function connu(b){const k=cle(b),n=lettres(b);return habs[k]||(n.length>5&&Object.values(habs).find(h=>h.brut&&lettres(h.brut)==n))||Object.entries(habs).find(([x])=>k.length>6&&ecart(k,x)<=2)?.[1]}
 const somme=L=>L.reduce((a,x)=>a+x.c,0);
 const juste=r=>r.tot!=null&&r.L.every(x=>x.c)&&somme(r.L)==r.tot;
 const vote=v=>v.sort((a,b)=>v.filter(x=>x==b).length-v.filter(x=>x==a).length)[0];
 function fusion(P){const best=[...P].sort((a,b)=>b.L.length-a.L.length||b.L.filter(x=>x.c).length-a.L.filter(x=>x.c).length)[0],tot=vote(P.flatMap(r=>r.tots))??null;
 const nu=b=>cle(b).replace(/[^A-Z]/g,"");
 const L=best.L.map(x=>{const v=P.map(r=>r.L.find(y=>ecart(nu(x.brut),nu(y.brut))<=nu(x.brut).length*.35)).filter(Boolean);
-return{brut:(vote(v.map(y=>y.brut))||x.brut).replace(/^(?:\S{1,3}\s+)?[*x«+#£&]\s?(?=[A-Z0-9])/,"").replace(/(\s+[a-z.]{1,3})+$/,""),c:vote(v.map(y=>y.c).filter(c=>c))||0}});
+return{qte:vote(v.map(y=>y.qte).filter(Boolean))||1,brut:(vote(v.map(y=>y.brut))||x.brut).replace(/^(?:\S{1,3}\s+)?[*x«+#£&]\s?(?=[A-Z0-9])/,"").replace(/(\s+[a-z.]{1,3})+$/,""),c:vote(v.map(y=>y.c).filter(c=>c))||0}});
 return{L,tot,nb:vote(P.map(r=>r.nb).filter(x=>x))??null}}
 function cleHab(i){const k=cle(i.brut||i.nom);if(habs[k])return k;const p=Object.entries(habs).find(([x,h])=>(k.length>6&&ecart(k,x)<=2)||cle(h.nom)==cle(i.nom));return p?p[0]:k}
 async function apprend(list,avant){const maj={};const lis=i=>{const k=cleHab(i),h=maj[k]||habs[k];return[k,h,{...(h?h.n||{[h.q]:1}:{})}]};
@@ -75,6 +76,8 @@ for(const i of list){if(!i.nom)continue;const[k,h,n]=lis(i);n[i.q]=(n[i.q]||0)+1
 for(const[k,v]of Object.entries(maj)){habs[k]=v;await ecris("habitudes/"+k,v)}}
 function analyse(txt){let L=[],tot=null,tots=[],nb=null;for(const l of txt.split(/\r?\n/)){const k=l.match(/(\d{1,3})\s*ART[I1l]CLE/i);if(k)nb=+k[1];
 if(/DESCRIPTION|MONTANT|QTE ?[xX]/i.test(l)){L=[];continue}
+const q=l.match(/(?:^|\s)(\d{1,2})\s?[xX×]\s?(\d+)\s?[.,]\s?(\d\d)(?!\d)/);
+if(q&&!/[A-Z]{3}/i.test(l)){const x=L[L.length-1];if(x){x.qte=+q[1];if(!x.c)x.c=q[1]*(100*q[2]+ +q[3])}continue}
 const m=l.match(/^(.*?)\s*(-?\d{1,3})\s?[.,]\s?(\d{2})[68]?(?!\d)\D{0,10}\d?\D{0,6}$/),c=m?Math.round(parseFloat(m[2]+"."+m[3])*100):0;
 if(/T[O0]TA|PAYER|ARTICLE|SANS CONTACT|\bCB\b|TAUX|HORS TAXE|===/i.test(l)){if(m){tots.push(c);if(tot==null)tot=c}continue}
 if(tots.length)continue;
@@ -89,19 +92,32 @@ const d=new FormData();d.append("file",b,"ticket.jpg");for(const[k,v]of Object.e
 const rep=await fetch("https://api.ocr.space/parse/image",{method:"POST",headers:{apikey:cleOcr()},body:d,signal:AbortSignal.timeout(60000)}),j=await rep.json();
 const t=j.ParsedResults?.[0]?.ParsedText;if(!t)throw new Error("OCR.space");return t}
 $("cleOcr").value=cleOcr();$("cleOcr").onchange=()=>{try{localStorage.setItem("ocr",$("cleOcr").value.trim())}catch(e){}msg("Clé enregistrée sur ce téléphone.")};
+const lu=k=>{try{return localStorage.getItem(k)||""}catch(e){return""}};
+function lignes(mots){const med=v=>v.sort((a,b)=>a-b)[v.length>>1]||0,P=mots.map(w=>w.boundingPoly.vertices.map(p=>({x:p.x||0,y:p.y||0})));
+const t=med(P.map(v=>Math.atan2(v[1].y-v[0].y,v[1].x-v[0].x))),C=Math.cos(t),S=Math.sin(t),H=med(P.map(v=>Math.hypot(v[3].x-v[0].x,v[3].y-v[0].y)));
+const W=mots.map((w,i)=>{const v=P[i].map(p=>({x:p.x*C+p.y*S,y:p.y*C-p.x*S}));return{t:w.description,g:v[0].x,d:v[1].x,y:(v[0].y+v[2].y)/2}}).sort((a,b)=>a.y-b.y),R=[];
+for(const w of W){const r=R[R.length-1];if(r&&w.y-r.y<H*.6){r.m.push(w);r.y=(r.y+w.y)/2}else R.push({y:w.y,m:[w]})}
+return R.map(r=>r.m.sort((a,b)=>a.g-b.g).reduce((s,w,i,m)=>s+(i&&w.g-m[i-1].d>H*.25?" ":"")+w.t,"")).join("\n")}
+async function vision(f){const c=await reduit0(f,2000),content=c.toDataURL("image/jpeg",.9).split(",")[1];
+const rep=await fetch("https://vision.googleapis.com/v1/images:annotate?key="+encodeURIComponent(lu("gv")),{method:"POST",body:JSON.stringify({requests:[{image:{content},features:[{type:"DOCUMENT_TEXT_DETECTION"}]}]}),signal:AbortSignal.timeout(60000)}),j=await rep.json();
+const A=j.responses?.[0]?.textAnnotations;if(!A)throw new Error(j.error?.message||j.responses?.[0]?.error?.message||"réponse vide");return lignes(A.slice(1))}
+async function reduit0(f,large){const i=await createImageBitmap(f,{imageOrientation:"from-image"}),c=el("canvas");c.width=Math.min(large,i.width);c.height=Math.round(i.height*c.width/i.width);c.getContext("2d").drawImage(i,0,0,c.width,c.height);return c}
+$("cleGv").value=lu("gv");$("cleGv").onchange=()=>{try{localStorage.setItem("gv",$("cleGv").value.trim())}catch(e){}msg("Clé enregistrée sur ce téléphone.")};
 const vide=()=>{items=[];total=null;$("ticket").hidden=true};
 $("photo").onclick=$("import").onclick=vide;
 $("photo").onchange=$("import").onchange=async e=>{const f=e.target.files[0];if(!f)return;vide();$("charge").hidden=false;msg("");
 try{let r,texte="",moteur="sur le téléphone";
-if(cleOcr())try{texte=await enLigne(f);r=analyse(texte);if(r.L.length)moteur="OCR.space";else r=null}catch(e){r=null}
+let raison="";
+if(lu("gv"))try{texte=await vision(f);r=analyse(texte);if(r.L.length)moteur="Google Vision";else r=null}catch(e){r=null;raison=`Google Vision a échoué : ${e.message}. `}
+if(!r&&cleOcr())try{texte=await enLigne(f);r=analyse(texte);if(r.L.length)moteur="OCR.space";else r=null}catch(e){r=null}
 if(!r){const w=await Tesseract.createWorker("fra");await w.setParameters({tessedit_pageseg_mode:"6"});const P=[];
 for(const[large,T,div]of[[1800,.78,60],[2300,.88,40],[1800,.88,40],[1500,.85,75]]){const{data}=await w.recognize(await reduit(f,large,T,div));texte+=data.text;P.push(analyse(data.text));if(juste(P[P.length-1]))break;null}
 await w.terminate();r=fusion(P);
 }
 const{L,tot}=r,data={text:texte};if(!L.length)throw 0;
-items=L.map(({brut,c,deduit})=>{const h=connu(brut)||Object.values(habs).find(x=>cle(x.nom)==cle(courant(brut)));return{brut,c,nom:h&&h.nom!=brut?h.nom:courant(brut),q:h?h.q:"p",sur:!!h&&c!=0&&!deduit}});
+items=L.map(({brut,c,deduit,qte})=>{const h=connu(brut)||Object.values(habs).find(x=>cle(x.nom)==cle(courant(brut)));return{brut,c,qte:qte||1,nom:h&&h.nom!=brut?h.nom:courant(brut),q:h?h.q:"p",sur:!!h&&c!=0&&!deduit}});
 total=tot;const dates=[...data.text.matchAll(/([0-3]\d)\s?[\/|]\s?([01]\d)\s?[\/|]\s?(20\d\d)/g)].map(m=>`${m[3]}-${m[2]}-${m[1]}`).filter(d=>Date.parse(d)<=Date.now());$("titre").value="Courses";
-ouvre();$("jour").value=vote(dates)||"";scan=true;nbTicket=r.nb;bilan();msg(`Lu ${moteur}. `+(dates.length?"Vérifie les noms, les prix et les lignes surlignées.":"Date non lue : choisis-la avant d’enregistrer."))}
+ouvre();$("jour").value=vote(dates)||"";scan=true;nbTicket=r.nb;bilan();msg(raison+`Lu ${moteur}. `+(dates.length?"Vérifie les noms, les prix et les lignes surlignées.":"Date non lue : choisis-la avant d’enregistrer."))}
 catch(e){msg("Lecture impossible. Reprends une photo à plat et bien éclairée, ou saisis à la main.")}
 $("charge").hidden=true;e.target.value=""};
 const ligne=()=>({nom:"",c:0,q:"p",sur:true});
