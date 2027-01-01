@@ -17,13 +17,14 @@
 <section>
 <label class="photo">📷 Prendre le ticket en photo<input type="file" id="photo" accept="image/*" capture="environment"></label>
 <label class="alt">Importer une image<input type="file" id="import" accept="image/*"></label>
-<div class="row">Payé par <select id="payeur"></select></div>
+
 </section>
 <section id="ticket" hidden>
 <div class="row"><input id="titre" aria-label="Nom de la liste"></div>
 <div id="items"></div>
 <button id="plus">Ajouter un article</button>
-<p id="bilan"></p>
+<div class="row">Payé par <select id="payeur"></select></div>
+<div id="bilan" aria-live="polite"></div>
 <button class="go" id="save">Enregistrer la liste</button>
 
 </section>
@@ -37,6 +38,7 @@
 </div>
 <div id="v-hist" hidden><h2>Toutes les listes</h2><section id="histo"></section></div>
 <div id="v-set" hidden><h2>Les colocs</h2><section class="row"><input id="na" aria-label="Ton prénom"><input id="nb" aria-label="Prénom du coloc"></section>
+<section class="row">Sur ce téléphone, je suis <select id="moiSel"></select></section>
 <h2>Habitudes apprises</h2><section id="habs"></section></div>
 </main>
 <nav><button data-v="add" class="on">Ajouter</button><button data-v="hist">Historique</button><button data-v="set">Réglages</button></nav>

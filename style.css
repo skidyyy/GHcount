@@ -33,3 +33,4 @@ details{border-bottom:1px solid var(--l);padding:.6rem 0}summary{cursor:pointer}
 #msg:not(:empty){position:fixed;left:1rem;right:1rem;bottom:5.5rem;background:var(--t);color:var(--bg);padding:.7rem;border-radius:10px;z-index:5;margin:0;pointer-events:none}
 #q{border:0;padding:0}#q summary{margin-bottom:.5rem}.tete input.prix{width:6ch;font-size:1.05rem;background:var(--p);border:1px solid var(--l);padding:0 .4rem;font-variant-numeric:tabular-nums}
 .art a{color:var(--a)}
+#bilan{margin:.8rem 0}.lig{display:flex;justify-content:space-between;padding:.35rem 0}.tot{font-size:1.4rem;border-bottom:1px solid var(--l)}.err{background:#5a1d14;border:1px solid #ff7a5c;border-radius:10px;padding:.7rem}.droite{float:right}
