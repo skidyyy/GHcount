@@ -36,3 +36,7 @@ details{border-bottom:1px solid var(--l);padding:.6rem 0}summary{cursor:pointer}
 #bilan{margin:.8rem 0}.lig{display:flex;justify-content:space-between;padding:.35rem 0}.tot{font-size:1.4rem;border-bottom:1px solid var(--l)}.err{background:#5a1d14;border:1px solid #ff7a5c;border-radius:10px;padding:.7rem}.droite{float:right}
 #charge{text-align:center;padding:1.5rem}.tour{width:3.5rem;height:3.5rem;margin:0 auto .8rem;border:.4rem solid var(--l);border-top-color:#e2501f;border-radius:50%;animation:tourne .9s linear infinite}@keyframes tourne{to{transform:rotate(360deg)}}
 .photo{margin-bottom:.2rem}.alt{margin:0;padding:.15rem}section:has(.photo){padding-bottom:.25rem}#habs .it input{flex:1;min-width:0}#habs .it small{width:100%}
+main{display:flex;flex-direction:column;min-height:calc(100dvh - 5rem - env(safe-area-inset-top,0px))}
+header{margin-top:1.5rem}#solde{margin-top:0}
+#v-add{flex:1;display:flex;flex-direction:column}#v-add>section:first-child{margin-top:auto;margin-bottom:auto}
+button,nav button{-webkit-tap-highlight-color:transparent}nav button:focus:not(:focus-visible){outline:0}
