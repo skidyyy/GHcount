@@ -3,7 +3,7 @@ let sb=null,noms={a:"Moi",b:"Mon coloc"},habs={},hist=[],items=[],total=null,tid
 const eur=c=>(c/100).toFixed(2).replace(".",",")+" €";
 const cle=s=>String(s).toUpperCase().normalize("NFD").replace(/[^A-Z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||"X";
 const DICO=[[/CREM.{0,2}SEM/,"Crème semi-épaisse"],[/POIREAU/,"Poireaux"],[/BUTTERNUT/,"Butternut"],[/CORIAN|CORTAN/,"Coriandre"],[/LENTIL/,"Lentilles corail"],[/P[DO]T ROUGE/,"Pommes de terre rouges"],[/O[EG]UF/,"Œufs"],[/JUS\b/,"Jus de fruits"],[/CRUESL/,"Cruesly"],[/PEPITO/,"Pépito"],[/E[VU]IAN/,"Eau Evian"],[/EDA[MN]/,"Edam"],[/PD[MN]/,"Pain de mie"],[/KNACKI/,"Knacki végétales"],[/MOUCHOIR/,"Mouchoirs"],[/LAIT/,"Lait"],[/OEUF/,"Œufs"],[/BEUR/,"Beurre"],[/YAO?U?R|YRT/,"Yaourts"],[/FROMAGE BL|FRO?M BLC/,"Fromage blanc"],[/EMMENT|EMMTL/,"Emmental"],[/MOZZA/,"Mozzarella"],[/CAMEMB/,"Camembert"],[/COMTE/,"Comté"],[/CHEVRE/,"Fromage de chèvre"],[/CREME FR|CR FRAI/,"Crème fraîche"],[/JAMB|JBON/,"Jambon"],[/POULET|PLT/,"Poulet"],[/STEAK|STK|HACHE/,"Steak haché"],[/SAUCIS/,"Saucisses"],[/LARDON/,"Lardons"],[/THON/,"Thon"],[/SAUMON|SAUM/,"Saumon"],[/PATE[S ]|SPAGH|PENNE|COQUIL|FUSIL/,"Pâtes"],[/\bRIZ\b/,"Riz"],[/FARINE/,"Farine"],[/SUCRE/,"Sucre"],[/HUILE/,"Huile"],[/CAFE/,"Café"],[/\bTHE\b/,"Thé"],[/CEREAL|MUESLI/,"Céréales"],[/CHOCO|CHOC\b/,"Chocolat"],[/BISC|BN\b/,"Biscuits"],[/CHIPS/,"Chips"],[/COMPOTE/,"Compote"],[/CONFIT/,"Confiture"],[/NUTELLA/,"Nutella"],[/BAGUET|BAGT/,"Baguette"],[/BRIOCHE|BRIOC/,"Brioche"],[/TORTIL|WRAP/,"Tortillas"],[/PIZZA|PIZ\b/,"Pizza"],[/SOUPE/,"Soupe"],[/TOMAT|TOM\b/,"Tomates"],[/POMME.? ?DE ?T|PDT/,"Pommes de terre"],[/POMME/,"Pommes"],[/BANANE|BANAN/,"Bananes"],[/CAROT/,"Carottes"],[/OIGNON/,"Oignons"],[/SALADE|SAL\b/,"Salade"],[/COURGET/,"Courgettes"],[/CONCOMB/,"Concombre"],[/AVOCAT/,"Avocats"],[/CHAMPIG/,"Champignons"],[/CITRON/,"Citrons"],[/CLEMENT/,"Clémentines"],[/ORANGE/,"Oranges"],[/COCA/,"Coca-Cola"],[/BIERE/,"Bière"],[/\bVIN\b/,"Vin"],[/CRISTAL|VOLVIC|CONTREX|\bEAU\b/,"Eau"],[/PQ\b|PAP.? ?TOIL|HYG/,"Papier toilette"],[/ESSUIE|SOPAL/,"Essuie-tout"],[/LESSIV/,"Lessive"],[/VAISSEL|LIQ.? ?V/,"Liquide vaisselle"],[/EPONGE/,"Éponges"],[/SAC.? ?POUB/,"Sacs poubelle"],[/SHAMP|SHP\b/,"Shampoing"],[/DOUCHE|GEL DCH/,"Gel douche"],[/DENTIF/,"Dentifrice"],[/DEO\b/,"Déodorant"],[/BAD PROTEC|PANSEM/,"Pansements"]];
-function courant(b){const d=DICO.find(([r])=>r.test(b.toUpperCase()));if(d)return d[1];const t=b.replace(/\*/g,"").replace(/\b\d+([.,]\d+)?\s?(X\s?\d+|KG|G|CL|ML|L)\b|\b\d{3}6\b|\bX\d+\b/gi,"").trim().toLowerCase()||b;return t[0].toUpperCase()+t.slice(1)}
+function courant(b){if(/[a-zà-ÿ]{3}.*\s.*[a-zà-ÿ]{3}/.test(b))return b.replace(/\b\d+([.,]\d+)?\s?(kg|g|cl|ml|l)\b/gi,"").trim();const d=DICO.find(([r])=>r.test(b.toUpperCase()));if(d)return d[1];const t=b.replace(/\*/g,"").replace(/\b\d+([.,]\d+)?\s?(X\s?\d+|KG|G|CL|ML|L)\b|\b\d{3}6\b|\bX\d+\b/gi,"").trim().toLowerCase()||b;return t[0].toUpperCase()+t.slice(1)}
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
 let mt;const msg=t=>{$("msg").textContent=t;clearTimeout(mt);if(!t.includes("…"))mt=setTimeout(()=>$("msg").textContent="",9000)};
 const moi=()=>{try{return localStorage.getItem("moi")||"a"}catch(e){return"a"}};
@@ -53,7 +53,8 @@ r.append(x);d.append(r);deux(x,()=>ecris("tickets/"+h.id));return d}));
 if(!hist.length)$("histo").textContent="Aucune liste enregistrée pour l’instant.";
 const ouverts=[...$("habs").querySelectorAll("details[open]")].map(d=>d.dataset.q);
 $("habs").replaceChildren(...[["p","Articles partagés"],["a",`Articles de ${noms.a}`],["b",`Articles de ${noms.b}`]].map(([q,titre])=>{const L=Object.entries(habs).filter(([,h])=>h.q==q),g=el("details");g.dataset.q=q;g.open=ouverts.includes(q);
-g.append(el("summary",`${titre} (${L.length})`),...L.map(([k,h])=>{const d=el("div",null,"it row"),x=el("button","Oublier");d.append(el("span",h.brut&&h.brut!=h.nom?`${h.nom} (${h.brut})`:h.nom),x);x.onclick=()=>ecris("habitudes/"+k);return d}));return g}))}
+g.append(el("summary",`${titre} (${L.length})`),...L.map(([k,h])=>{const d=el("div",null,"it row"),x=el("button","Oublier");const n=el("input");n.value=h.nom;n.setAttribute("aria-label","Nom de l’article");n.onchange=async()=>{const v=n.value.trim();if(!v){n.value=h.nom;return}if(await ecris("habitudes/"+k,{...h,nom:v}))msg("Nom modifié.")};
+d.append(n,x);if(h.brut)d.append(el("small",h.brut,"m"));x.onclick=()=>ecris("habitudes/"+k);return d}));return g}))}
 async function reduit(f,large,T,div){const i=await createImageBitmap(f,{imageOrientation:"from-image"}),k=Math.min(2.5,large/i.width,4600/i.height),c=el("canvas"),W=c.width=Math.round(i.width*k),H=c.height=Math.round(i.height*k),x=c.getContext("2d");
 x.drawImage(i,0,0,W,H);const R=Math.round(W/div);const im=x.getImageData(0,0,W,H),d=im.data,g=new Uint8Array(W*H),S=new Float64Array((W+1)*(H+1));
 for(let y=0;y<H;y++){let l=0;for(let u=0;u<W;u++){const p=y*W+u;g[p]=.3*d[4*p]+.59*d[4*p+1]+.11*d[4*p+2];l+=g[p];S[(y+1)*(W+1)+u+1]=S[y*(W+1)+u+1]+l}}
@@ -79,6 +80,8 @@ function analyse(txt){let L=[],tot=null,tots=[],nb=null;for(const l of txt.split
 if(/DESCRIPTION|MONTANT|QTE ?[xX]/i.test(l)){L=[];continue}
 if(/T[O0]TA[L1I]\s+(N[O0]N\s+)?AL[I1l]/i.test(l))continue;
 if(/AVANT\s+REM|T[O0]TAL\s+(DES\s+)?(REM|AVANT)|IMMEDIATE/i.test(l))continue;
+if(!tots.length&&(/\d\d\/\d\d\/\d{4}.{0,4}\d\d:\d\d/.test(l)||/^\W*EUR\W*$/.test(l))){L=[];continue}
+if(/^\W*\d{1,4}\s*(bis\s+)?(all[ée]es?|rue|avenue|av\.|boulevard|bd|place|chemin|route|impasse|cours)(\s|$)|\b\d{5}\s+[A-Z]{3}|www\./i.test(l))continue;
 const q=l.match(/(?:^|\s)(\d{1,2})\s?[xX×]\s?(\d+)\s?[.,]\s?(\d\d)(?!\d)/);
 if(q&&!/[A-Z]{3}/i.test(l)){const x=L[L.length-1];if(x){x.qte=+q[1];if(!x.c)x.c=q[1]*(100*q[2]+ +q[3])}continue}
 const m=l.match(/^(.*?)\s*(-?\d{1,3})\s?[.,]\s?(\d{2})[68]?(?!\d)\D{0,10}\d?\D{0,6}$/),c=m?Math.round(parseFloat(m[2]+"."+m[3])*100):0;
@@ -87,7 +90,7 @@ if(tots.length)continue;
 if(m&&(c<0||/^\W*(REMISE|REDUCTION)/i.test(l))){const x=L[L.length-1];if(x){x.c-=Math.abs(c);x.remise=(x.remise||0)+Math.abs(c)}continue}
 const tva=/^\W*[5-8]\s+.*[A-Z]{3}/.test(l);if(!m&&!tva)continue;
 const brut=(m?m[1]:l.replace(/\s+\S*,?\s?\d{2}\s?€.*$/,"")).replace(/^\W*\d\s+/,"").replace(/^[^A-Z0-9]+|\s+\S?$/gi,"").trim();
-if((brut.match(/[A-Z]/gi)||[]).length>2&&!/TVA|CARTE|TEL ?:|OUVERT|BIENVENUE/i.test(brut))L.push({brut,c})}
+const net=brut.replace(/^[#\s]*\d{3,13}\s+/,"");if((net.match(/[A-Z]/gi)||[]).length>2&&!/TVA|CARTE|TEL ?:|OUVERT|BIENVENUE/i.test(brut))L.push({brut:net,c})}
 const n=L.length;if(n>1&&L[n-1].c==L.slice(0,-1).reduce((a,x)=>a+x.c,0))tot=L.pop().c;return{L,tot,tots,nb}}
 const cleOcr=()=>{try{return localStorage.getItem("ocr")||""}catch(e){return""}};
 async function enLigne(f){const i=await createImageBitmap(f,{imageOrientation:"from-image"});let w=Math.min(1800,i.width),q=.9,b;
